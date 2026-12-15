@@ -1,0 +1,43 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#163e34"><title>Pronojiwo Trip Planner</title><style>:root{font-family:system-ui,-apple-system,sans-serif;color:#173b33;background:#f5f7f3}*{box-sizing:border-box}body{margin:0}.wrap{max-width:620px;margin:auto;padding:22px 16px 65px}header{background:#163e34;color:white;padding:30px 20px;border-radius:0 0 25px 25px}header .inner{max-width:620px;margin:auto}h1{font-size:27px;margin:8px 0}p{line-height:1.5}.muted{color:#68736d;font-size:14px}.card{background:white;border:1px solid #e2e8e1;border-radius:18px;padding:18px;margin:16px 0;box-shadow:0 3px 12px #142d1d08}h2{font-size:18px;margin:0 0 14px}.spot{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid #e9eee9}.spot:last-child{border:0}.spot input{width:21px;height:21px;accent-color:#176b51}.spot .name{flex:1;font-weight:600}.price{font-size:14px;color:#557568}.stepper{display:flex;align-items:center;justify-content:space-between}.stepper button{font-size:22px;border:1px solid #d5dfd7;background:white;border-radius:12px;width:45px;height:43px}.total{font-size:30px;font-weight:800;margin:5px 0}.button{display:block;width:100%;background:#176b51;color:white;text-align:center;border:0;border-radius:13px;padding:15px;font-size:16px;font-weight:700;text-decoration:none;cursor:pointer}.button:disabled{opacity:.5}.secondary{background:#e8f1eb;color:#174d3c}input[type=text],input[type=date],input[type=number],textarea{width:100%;padding:12px;border:1px solid #ccd8ce;border-radius:10px;font:inherit;margin:5px 0 12px}label{font-size:14px;font-weight:600}.row{display:flex;gap:10px}.row>*{flex:1}details{margin-top:22px}summary{cursor:pointer;color:#52665a;font-size:14px}small{color:#66736a}.notice{background:#fff8e5;border:1px solid #efdfb6;border-radius:12px;padding:12px;font-size:13px;line-height:1.5}footer{text-align:center;color:#87928a;font-size:12px;padding:15px}</style></head><body><header><div class="inner"><div>⛰️ JELAJAH PRONOJIWO</div><h1>Pronojiwo Trip Planner</h1><div>Susun destinasi pilihanmu. Lihat estimasi biaya secara langsung.</div></div></header><main class="wrap"><div class="notice">Estimasi biaya jasa guide + dokumentasi. Tarif dan ketersediaan akan dikonfirmasi sebelum booking.</div><section class="card"><h2>1. Jumlah peserta</h2><div class="stepper"><button id="minus" aria-label="Kurangi peserta">−</button><strong id="count">2 orang</strong><button id="plus" aria-label="Tambah peserta">+</button></div><p class="muted">Tarif dihitung per grup, maksimal 5 orang.</p></section><section class="card"><h2>2. Pilih destinasi</h2><div id="spots"><p class="muted">Memuat destinasi...</p></div><p id="load-status" class="muted" role="status"></p><p class="muted">Pilih satu atau beberapa destinasi. Biaya setiap destinasi dijumlahkan.</p></section><section class="card"><h2>3. Estimasi trip</h2><div class="muted">Total jasa guide + dokumentasi</div><div id="total" class="total">Rp0</div><div id="summary" class="muted"></div><p class="muted">Belum termasuk tiket masuk, transportasi, dan penginapan. Ketersediaan serta jadwal dikonfirmasi sebelum booking.</p></section><section class="card"><h2>4. Ajukan booking</h2><label for="name">Nama pelanggan</label><input id="name" type="text" placeholder="Nama Anda"><label for="date">Tanggal rencana kunjungan</label><input id="date" type="date"><label for="notes">Catatan (opsional)</label><textarea id="notes" rows="2" placeholder="Pertanyaan atau permintaan khusus"></textarea><button id="book" class="button">Salin rincian booking</button><p class="muted">Setelah disalin, kirim rinciannya melalui WhatsApp ke nomor guide. Tombol ini belum mengirim booking otomatis.</p></section><footer>Pronojiwo Trip Planner</footer></main><script>
+let destinations=[],pax=2,selected=new Set();
+const rupiah=n=>'Rp'+Math.max(0,n).toLocaleString('id-ID');
+async function loadDestinations(){
+ const status=document.getElementById('load-status');
+ try {const response=await fetch('/api/destinations',{cache:'no-store'});
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  const data=await response.json();
+  if(!Array.isArray(data.destinations))throw new Error('Format data tidak sesuai');
+  destinations=data.destinations.map(d=>({id:Number(d.id),name:String(d.name),price:Number(d.price)}));
+  status.textContent=destinations.length?'':'Belum ada destinasi aktif.';
+ }catch(e){destinations=[];status.textContent='Daftar destinasi belum dapat dimuat. Silakan coba muat ulang halaman.';}
+ render();
+}
+function render(){
+ document.getElementById('count').textContent=pax+' orang';
+ document.getElementById('minus').disabled=pax<=1;
+ document.getElementById('plus').disabled=pax>=5;
+ const list=document.getElementById('spots');list.replaceChildren();
+ destinations.forEach(d=>{const row=document.createElement('label');row.className='spot';
+ const check=document.createElement('input');check.type='checkbox';check.checked=selected.has(d.id);
+ check.addEventListener('change',()=>{check.checked?selected.add(d.id):selected.delete(d.id);calc()});
+ const name=document.createElement('span');name.className='name';name.textContent=d.name;
+ const price=document.createElement('span');price.className='price';price.textContent=rupiah(d.price);
+ row.append(check,name,price);list.append(row)});calc();
+}
+function calc(){const chosen=destinations.filter(d=>selected.has(d.id));
+ const total=chosen.reduce((s,d)=>s+d.price,0);
+ document.getElementById('total').textContent=rupiah(total);
+ document.getElementById('summary').textContent=chosen.length?chosen.map(d=>d.name).join(' + '):'Belum ada destinasi dipilih';
+ document.getElementById('book').disabled=!chosen.length;
+}
+document.getElementById('minus').onclick=()=>{pax=Math.max(1,pax-1);render()};
+document.getElementById('plus').onclick=()=>{pax=Math.min(5,pax+1);render()};
+document.getElementById('book').onclick=async()=>{
+ const chosen=destinations.filter(d=>selected.has(d.id));
+ const total=chosen.reduce((s,d)=>s+d.price,0);
+ const msg=`PERMINTAAN BOOKING — PRONOJIWO TRIP PLANNER\nNama: ${document.getElementById('name').value||'-'}\nTanggal: ${document.getElementById('date').value||'-'}\nPeserta: ${pax} orang\nDestinasi: ${chosen.map(d=>d.name).join(', ')}\nEstimasi jasa: ${rupiah(total)}\nCatatan: ${document.getElementById('notes').value||'-'}\nTiket masuk tidak termasuk. Harga dan jadwal menunggu konfirmasi.`;
+ try{await navigator.clipboard.writeText(msg);alert('Rincian booking disalin. Silakan tempel ke chat WhatsApp guide.')}
+ catch{prompt('Salin rincian berikut:',msg)}
+};
+loadDestinations();
+</script></body></html>
